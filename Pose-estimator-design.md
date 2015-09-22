@@ -53,6 +53,9 @@ The PoseEstimator needs to know the Pose-type (e.g., as a template argument), bu
 Measurements can inherit from a virtual base-class, but they need to know the Pose-type, as well, but then the actual function should simply take the parts of the State it needs, do some calculations and return a value.
 I haven’t thought a lot about the details, I’ll probably send something around in the near future ...
 
+Lash: @chtz I also was opting for MTK_BUILD_MANIFOLD. I too didn't see an elegant way to define the state, so I will probably start on making a specific filter for my requirements (ADCP). Perhaps this is one way to go? Since the headers need to be defined anyway.
+I will probably want to keep it somewhat generic, as I'd want to start basically how we have it now, so without gyro+accelerometer treatment, and just using the orientation estimator. Then go from there.
+
 Lash: Sascha mentioned classloader plugins as a possible solution: http://wiki.ros.org/class_loader
 
 For **combined state removal/addition**, these can be functions to be implemented after the other requirements.
