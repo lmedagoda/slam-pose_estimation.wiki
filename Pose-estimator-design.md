@@ -1,0 +1,66 @@
+# Document intention
+
+Motivations, requirements, general or concrete ideas for the pose estimator design.
+
+# Preamble and motivation
+
+## Lash
+
+In the short-term, I hope to implement my PhD and post-doc research in a real-time filter on the Leng and Flatfish vehicles. Publications will spin out as a result of the novelty of implementing these algorithms in real-time on a robotic vehicle. Previously they have existed primarily as research on logged data, with filters running offline. Subsequently, new research possibilities exist due to real-time capability.
+
+Additionally, other aspects which would be useful in a future filter include:
+Handling the delays elegantly (stream-aligner has some issues).
+Tracking correlations in measurements/models where they exist (like biases)
+Integration into SLAM back-ends, in a fashion which is theoretically sound (Lash has some doubts about this still). But in the mid-water, where ADCP-aiding is operating, SLAM is not undertaken.
+
+# Requirements
+
+## Lash
+
+* desired functionalities in **bold**.
+
+Requirements for ADCP-aiding include:
+**Extra states** (bias_adcp, v_current)
+The ability to do **combined state removal/addition** (i.e. marginalization of old water currents states and adding new ones).
+Update step with ADCP (i.e. **non-linear measurement models**)
+
+In the future, it would be a fruitful research direction to include a combined IMU and dynamic model with ADCP-aiding. We could achieve this with a delayed-state filter. For the long term, a **delayed state filter** to handle the delays, rather than the stream aligner, might make sense as well. 
+
+Also, the usage of **different process models**, such as IMU or the dynamic model will be useful for the prediction step in the filters.
+
+Also, heading estimation could be improved for the underwater vehicles by **tightly coupling the orientation estimation**.
+
+# Ideas for development
+
+Lash: **Extra states** is required for further filter design. From a usage perspective:
+* Use config files to define a state vector (with a minimum of PoseWithVelocity available) - This needs new config files
+* Use config files to define the possible incoming measurements (already exists to some extent in the callback definitions).
+
+So we either have a flexible state vector, or mixing and adding from a set of possible state vectors additions. The first option is the most general, but potentially overkill. The second option could inherit from a base, but then have more specificity. E.g. you have these state components and options:
+* +IMU_biases true/false
+* +Water_current_estimation true/false
+* +Yaw bias true/false
+Then you have the option of selecting what parts of the state vector you need.
+
+To implement this, you need to be able to define the new state vector, and covariance. 
+
+1. First look at the config, and decide the size and locations of states for the state vector and covariance. These are currently defined in PoseUKF.hpp and Measurement.hpp. 
+
+2. Inherit from either the existing PoseWithVelocity, or develop a new base for the 12D state which is extendable.
+
+chtz: The “MTK-Way” of defining the state would be to define it using the MTK_BUILD_MANIFOLD macro (this could of course also be done manually). I don’t see a very elegant way to define the state, other than inside a C++-header (i.e., you at least need to typedef for each project what the state of your PoseEstimator shall be).
+The PoseEstimator needs to know the Pose-type (e.g., as a template argument), but can derive its covariance itself. The process model will depend on your Pose type, probably it should be defined at the same place as the Pose? Are there any use-cases which don’t involve gyro+accelerometer, or are there use-cases with multiple accelerometers?
+Measurements can inherit from a virtual base-class, but they need to know the Pose-type, as well, but then the actual function should simply take the parts of the State it needs, do some calculations and return a value.
+I haven’t thought a lot about the details, I’ll probably send something around in the near future ...
+
+Lash: Sascha mentioned classloader plugins as a possible solution: http://wiki.ros.org/class_loader
+
+For **combined state removal/addition**, these can be functions to be implemented after the other requirements.
+
+For **non-linear measurement models**, a rewriting of the existing update step is required.
+
+For **different process models**, you also define in a config file what process model you use out of the available ones. Using multiple ones at once would be a future addition with a delayed state filter, for example.
+
+Here is a paper regarding a **delayed state UKF** which I have come across before, mentioned in our meeting: http://ieeexplore.ieee.org/xpls/abs_all.jsp?arnumber=5779652&tag=1 . This requires **state augmentation** (state vector and covariance size isn’t constant). In order to use this in our context, we need to be able to predict the time of the measurement which will be delayed, which is possible with high-delay measurements like USBL. I would argue that using this high-delay framework for the DVL and other high-rate, low-delay sensors may not be necessary as long as the update rates can be fixed (which is hopefully what we do now).
+
+We can **tightly couple the orientation estimator** functionality into pose_estimator, since the MTK framework is able to deal with singularities in orientation already, and this allows better bias estimation (and removes the ambiguity regarding assuming near zero velocity in an attitude heading reference system). Aspects like Earth rotation could be dealt in this new filter.
