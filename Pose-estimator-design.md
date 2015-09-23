@@ -67,3 +67,65 @@ For **different process models**, you also define in a config file what process 
 Here is a paper regarding a **delayed state UKF** which I have come across before, mentioned in our meeting: http://ieeexplore.ieee.org/xpls/abs_all.jsp?arnumber=5779652&tag=1 . This requires **state augmentation** (state vector and covariance size isn’t constant). In order to use this in our context, we need to be able to predict the time of the measurement which will be delayed, which is possible with high-delay measurements like USBL. I would argue that using this high-delay framework for the DVL and other high-rate, low-delay sensors may not be necessary as long as the update rates can be fixed (which is hopefully what we do now).
 
 We can **tightly couple the orientation estimator** functionality into pose_estimator, since the MTK framework is able to deal with singularities in orientation already, and this allows better bias estimation (and removes the ambiguity regarding assuming near zero velocity in an attitude heading reference system). Aspects like Earth rotation could be dealt in this new filter.
+
+
+
+***
+## First draft of a new PoseEstimator.
+
+I guess the decision whether or not to estimate Biasses, EarthRotation, or other additional states (e.g., water current velocities), has to be done at compile time. If this is passed as template argument, the user can simply make a `typedef PoseEstimator<true, false, VelocityVector> MyPoseEstimator`.
+
+	template<bool estimateBias, bool estimateEarthRotation, class AdditionalState=void>
+	class PoseEstimator {
+		// template magic to compose state depending on template parameters
+		// State will inherit from PoseWithVelocities, which inherits from Pose
+		// State has an AdditionalState member (unless this is void)
+		typedef TO_BE_IMPLEMENTET State;
+		
+		struct Configuration {
+			double latitude, altitude;  // values required for compensation of earth rotation and estimating local gravity
+			// accuracies of IMU:
+			double gyro_white_noise, gyro_drift;
+			double acc_white_noise, acc_drift;
+		};
+		
+		// virtual measurement class
+		struct Measurement {
+			// custom measurement function, which shall depend only on the state it is getting passed:
+			virtual VectorXd measure(const State& state) const = 0;
+			
+			// expected measurement value and covariance
+			// these could also be const references, to reduce copying memory:
+			VectorXd measurement;
+			MatrixXd covariance;
+		};
+		
+		// the actual filter
+		ukfom::ukf<State> filter;
+		
+	public:
+		const State& getState() const;
+		const Matrix<...>& getCovariance() const; // probably also introduce methods to directly get partial covariances?
+		
+		void configure(const Configuration& config);
+		void reset(const State& init, const Matrix<...>& cov); // perhaps some alternatives to init the covariances, e.g. passing just the diagonal
+
+		void propagate(const Vector3d& gyro, const Vector3d& accelerometer, const Time& time_stamp);
+		void measure(const Measurement& meas, const Time& time_stamp);
+	};
+
+
+If someone wants a pure orientation estimator, a velocity==0 measurement can be added.
+A depth-measurement could be implemented like this:
+
+	struct DepthMeasurement : public MyPoseEstimator::Measurement {
+		DepthMeasurement(const double& depth, const double& sigma) : measurement(1), covariance(1,1) {
+			measurement(0)=depth;
+			covariance(0,0)=sigma*sigma;
+		}
+		VectorXd measure(const State& state) const {
+			VectorXd ret(1);
+			ret(0)= state.position.z();
+		}
+	}
+
