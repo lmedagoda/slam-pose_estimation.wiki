@@ -32,7 +32,7 @@ Also, heading estimation could be improved for the underwater vehicles by **tigh
 
 # Ideas for development
 
-Lash: **Extra states** is required for further filter design. From a usage perspective:
+**Lash**: **Extra states** is required for further filter design. From a usage perspective:
 * Use config files to define a state vector (with a minimum of PoseWithVelocity available) - This needs new config files
 * Use config files to define the possible incoming measurements (already exists to some extent in the callback definitions).
 
@@ -48,15 +48,15 @@ To implement this, you need to be able to define the new state vector, and covar
 
 2. Inherit from either the existing PoseWithVelocity, or develop a new base for the 12D state which is extendable.
 
-chtz: The “MTK-Way” of defining the state would be to define it using the MTK_BUILD_MANIFOLD macro (this could of course also be done manually). I don’t see a very elegant way to define the state, other than inside a C++-header (i.e., you at least need to typedef for each project what the state of your PoseEstimator shall be).
+**chtz**: The “MTK-Way” of defining the state would be to define it using the MTK_BUILD_MANIFOLD macro (this could of course also be done manually). I don’t see a very elegant way to define the state, other than inside a C++-header (i.e., you at least need to typedef for each project what the state of your PoseEstimator shall be).
 The PoseEstimator needs to know the Pose-type (e.g., as a template argument), but can derive its covariance itself. The process model will depend on your Pose type, probably it should be defined at the same place as the Pose? Are there any use-cases which don’t involve gyro+accelerometer, or are there use-cases with multiple accelerometers?
 Measurements can inherit from a virtual base-class, but they need to know the Pose-type, as well, but then the actual function should simply take the parts of the State it needs, do some calculations and return a value.
 I haven’t thought a lot about the details, I’ll probably send something around in the near future ...
 
-Lash: @chtz I also was opting for MTK_BUILD_MANIFOLD. I too didn't see an elegant way to define the state, so I will probably start on making a specific filter for my requirements (ADCP). Perhaps this is one way to go? Since the headers need to be defined anyway.
+**Lash**: @chtz I also was opting for MTK_BUILD_MANIFOLD. I too didn't see an elegant way to define the state, so I will probably start on making a specific filter for my requirements (ADCP). Perhaps this is one way to go? Since the headers need to be defined anyway.
 I will probably want to keep it somewhat generic, as I'd want to start basically how we have it now, so without gyro+accelerometer treatment, and just using the orientation estimator. Then go from there.
 
-Lash: Sascha mentioned classloader plugins as a possible solution: http://wiki.ros.org/class_loader
+**Lash**: Sascha mentioned classloader plugins as a possible solution: http://wiki.ros.org/class_loader
 
 For **combined state removal/addition**, these can be functions to be implemented after the other requirements.
 
@@ -129,3 +129,72 @@ A depth-measurement could be implemented like this:
 		}
 	}
 
+**Lash**: 
+
+Since it has to be decided at compile time what the filter looks like, then it seems we have to make specific filters and then select through configuration which one we want? I was thinking something like this for the ADCP-aided filter for `typedef TO_BE_IMPLEMENTED State` (PoseUKF.hpp -> PoseUKFADCP.hpp):
+
+    class PoseUKFADCP : public AbstractFilter
+        {
+        protected:
+		// template magic to compose state depending on template parameters
+		// State will inherit from PoseWithVelocities, which inherits from Pose
+		// State has an AdditionalState member (unless this is void)
+
+        typedef MTK::SO3<double> MTKRotationType;
+        typedef PoseWithVelocity<MTKRotationType> PoseState;
+        typedef MTK::vect<4, double> ADCPBias;
+        typedef MTK::vect<60, double> VCurrent;
+        //Define a Compound manifold
+        MTK_BUILD_MANIFOLD(PoseStateADCP, 
+            ((PoseState, pose))      
+            ((ADCPBias, adcp_bias))    
+            ((VCurrent, v_current))
+        );	                   
+        typedef ukfom::mtkwrap<PoseStateADCP> WPoseState;
+        typedef ukfom::ukf<WPoseState> MTK_UKF;
+
+Then have something like this in PoseEstimator.cpp for the constructor:
+
+    PoseEstimator::PoseEstimator(FilterType filter_type) :              last_measurement_time(base::Time::fromSeconds(0.0)), max_time_delta(base::infinity<double>())
+    {
+    switch (filter_type)
+        {
+        case UKF:
+            filter.reset(new PoseUKF());
+            break;
+        case EKF:
+            filter.reset(new PoseEKF());
+            break;
+        case UKFADCP:
+            filter.reset(new PoseUKFADCP());
+            break;
+        default:
+            filter.reset(new PoseUKF());
+        }
+    }
+
+And extending the covariance this way (Measurement.hpp -> MeasurementADCP.hpp):
+    
+    namespace pose_estimation
+    {
+        enum BodyStateMembers
+        {
+            BodyStateMemberX = 0,
+            BodyStateMemberY,
+            BodyStateMemberZ,
+            BodyStateMemberRoll,
+            BodyStateMemberPitch,
+            BodyStateMemberYaw,
+            BodyStateMemberVx,
+            BodyStateMemberVy,
+            BodyStateMemberVz,
+            BodyStateMemberVroll,
+            BodyStateMemberVpitch,
+            BodyStateMemberVyaw,
+            ADCPBias,
+            VCurrent = 16
+        };
+
+        const int BODY_STATE_SIZE = 76;
+  
+        typedef Eigen::Matrix<double, BODY_STATE_SIZE, BODY_STATE_SIZE> Covariance;
