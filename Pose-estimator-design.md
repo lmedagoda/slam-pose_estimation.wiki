@@ -9,9 +9,9 @@ Motivations, requirements, general or concrete ideas for the pose estimator desi
 In the short-term, I hope to implement my PhD and post-doc research in a real-time filter on the Leng and Flatfish vehicles. Publications will spin out as a result of the novelty of implementing these algorithms in real-time on a robotic vehicle. Previously they have existed primarily as research on logged data, with filters running offline. Subsequently, new research possibilities exist due to real-time capability.
 
 Additionally, other aspects which would be useful in a future filter include:
-Handling the delays elegantly (stream-aligner has some issues).
-Tracking correlations in measurements/models where they exist (like biases)
-Integration into SLAM back-ends, in a fashion which is theoretically sound (Lash has some doubts about this still). But in the mid-water, where ADCP-aiding is operating, SLAM is not undertaken.
+* Handling the delays elegantly (stream-aligner has some issues).
+* Tracking correlations in measurements/models where they exist (like biases)
+* Integration into SLAM back-ends, in a fashion which is theoretically sound (Lash has some doubts about this still). But in the mid-water, where ADCP-aiding is operating, SLAM is not undertaken.
 
 # Requirements
 
