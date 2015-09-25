@@ -73,7 +73,7 @@ We can **tightly couple the orientation estimator** functionality into pose_esti
 ***
 ## First draft of a new PoseEstimator.
 
-I guess the decision whether or not to estimate Biasses, EarthRotation, or other additional states (e.g., water current velocities), has to be done at compile time. If this is passed as template argument, the user can simply make a `typedef PoseEstimator<true, false, VelocityVector> MyPoseEstimator`.
+chtz: I guess the decision whether or not to estimate Biasses, EarthRotation, or other additional states (e.g., water current velocities), has to be done at compile time. If this is passed as template argument, the user can simply make a `typedef PoseEstimator<true, false, VelocityVector> MyPoseEstimator`.
 
 	template<bool estimateBias, bool estimateEarthRotation, class AdditionalState=void>
 	class PoseEstimator {
