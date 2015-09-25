@@ -20,9 +20,9 @@ Integration into SLAM back-ends, in a fashion which is theoretically sound (Lash
 * desired functionalities in **bold**.
 
 Requirements for ADCP-aiding include:
-**Extra states** (bias_adcp, v_current)
-The ability to do **combined state removal/addition** (i.e. marginalization of old water currents states and adding new ones).
-Update step with ADCP (i.e. **non-linear measurement models**)
+* **Extra states** (bias_adcp, v_current)
+* The ability to do **combined state removal/addition** (i.e. marginalization of old water currents states and adding new ones).
+* Update step with ADCP (i.e. **non-linear measurement models**)
 
 In the future, it would be a fruitful research direction to include a combined IMU and dynamic model with ADCP-aiding. We could achieve this with a delayed-state filter. For the long term, a **delayed state filter** to handle the delays, rather than the stream aligner, might make sense as well. 
 
