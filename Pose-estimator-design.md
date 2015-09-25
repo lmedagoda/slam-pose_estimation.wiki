@@ -11,7 +11,7 @@ In the short-term, I hope to implement my PhD and post-doc research in a real-ti
 Additionally, other aspects which would be useful in a future filter include:
 * Handling the delays elegantly (stream-aligner has some issues).
 * Tracking correlations in measurements/models where they exist (like biases)
-* Integration into SLAM back-ends, in a fashion which is theoretically sound (Lash has some doubts about this still). But in the mid-water, where ADCP-aiding is operating, SLAM is not undertaken.
+* Integration into SLAM back-ends, in a fashion which is theoretically sound (I still have some doubts about this). But in the mid-water, where ADCP-aiding is operating, SLAM is not undertaken.
 
 # Requirements
 
