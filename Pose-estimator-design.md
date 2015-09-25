@@ -129,7 +129,7 @@ A depth-measurement could be implemented like this:
 		}
 	}
 
-**Lash**: 
+#### Lash:
 
 Since it has to be decided at compile time what the filter looks like, then it seems we have to make specific filters and then select through configuration which one we want? I was thinking something like this for the ADCP-aided filter for `typedef TO_BE_IMPLEMENTED State` (PoseUKF.hpp -> PoseUKFADCP.hpp):
 
@@ -198,3 +198,18 @@ And extending the covariance this way (Measurement.hpp -> MeasurementADCP.hpp):
         const int BODY_STATE_SIZE = 76;
   
         typedef Eigen::Matrix<double, BODY_STATE_SIZE, BODY_STATE_SIZE> Covariance;
+
+
+##### chtz:
+I don't like the idea of using enums to access sub-variables. MTK provides functions, which use member-pointers, to do the same:
+
+    subblock(covariance, &State::velocity); // read-writable sublock of covariance matrix
+
+Also, I'd like to get rid of anything regarding Euler-angles. Angular velocities are always in scaled-axis format (whether in body or in world-frame is open for debate), and for covariances it should be the same.
+If you need a measurement, that measures just the yaw-angle, implement a measurement-function similar to this:
+
+    double measureYaw(const State& state) {
+        Vector3d rotatedAxis = state.orientation * Vector3d::UnitX();
+        return atan2(rotatedAxis.y(), rotatedAxis.x());
+    }
+
